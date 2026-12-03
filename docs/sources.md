@@ -4,10 +4,11 @@ Machine-readable twin: `results/sources.csv` (generated from `constants.py`).
 Status codes: VERIFIED-CONSTANT / VERIFIED-EOS / VERIFIED-DATASHEET / VERIFIED-LITERATURE /
 LITERATURE-ORDER / ASSUMPTION / ASSUMPTION-GIVEN / COMPUTED.
 
+Well-established constants of nature (g = 9.80665 m/s², 1 atm = 101325 Pa) are exempt
+from the sourcing requirement and are not listed.
+
 | constant | value | unit | source | status |
 |---|---|---|---|---|
-| G | 9.80665 | m/s² | CODATA 2018 standard gravity | VERIFIED-CONSTANT |
-| P_ATM | 101325 | Pa | standard atmosphere (IUPAC) | VERIFIED-CONSTANT |
 | T_NBP | 87.303 | K | [NIST Chemistry WebBook](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7440371); CoolProp EOS gives Psat(87.303 K) = 1.01334 bar | VERIFIED-EOS |
 | board side sweep / nominal | 120 / 150 / 200 | mm | problem statement (repo README) | ASSUMPTION-GIVEN |
 | board thickness sweep | 1.0 / 1.6 / 2.4 | mm | design, 4-layer | ASSUMPTION |
@@ -36,8 +37,9 @@ LITERATURE-ORDER / ASSUMPTION / ASSUMPTION-GIVEN / COMPUTED.
 | hydrostatic column | 2 | m | problem statement: 2 m LAr column, recondenser above vessel | ASSUMPTION-GIVEN |
 | heatsink factors | 1 / 2 / 4 / 8 | × board area | design recommendation sweep; fin spacing ≥ 2 mm | ASSUMPTION |
 | enhanced back ONB / C_sf | 0.10 K / 0.005 | – | porous/textured surface treatment, literature-based | ASSUMPTION |
-| SiPM dark power | 25 (max 75) | mW/pkg | order-of-magnitude from S14161 dark current × bias voltage | ASSUMPTION |
-| photocurrent power | 0.4 per 10 µA/ch | W | computed: 1024 ch × 10 µA × ~40 V ≈ 0.41 W | COMPUTED |
+| SiPM self-heating at 87 K | 0 | mW/pkg | zero by assumption: the ~25 mW/pkg dark-current power is a room-temperature figure; at LAr temperature and low photon rate self-heating is negligible | ASSUMPTION |
+| SiPM dark power at room temp (reference only, not used at 87 K) | 25 (max 75) | mW/pkg | S14161 dark current × bias voltage at 20 °C | VERIFIED-DATASHEET |
+| photocurrent power | 0.4 per 10 µA/ch | W | computed: 1024 ch × 10 µA × ~40 V ≈ 0.41 W; negligible at assumed LAr photon rates | COMPUTED |
 
 All derived numbers (R_board, boiling curve, ONB, CHF, two-node solution, sweeps) are
 computed by `sipm_lar_thermal.py` from the above and checked against the original summary

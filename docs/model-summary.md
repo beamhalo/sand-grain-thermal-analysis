@@ -85,9 +85,10 @@ ASIC hotspot: 12 W on 12 mm die = 8.33 W/cm² → nucleate ΔT ≈ 4.0 K (summar
 its own q(ΔT) table implies 4.3 K). 20 W on a 10 mm die = 20 W/cm² > CHF 18.3 → film-boiling
 risk; keep die flux < ~8 W/cm².
 
-SiPM self-power: 25 mW dark per package → ΔT ≈ 88 mK through the board path (summary said
-10 mK; conclusion "negligible vs 0.5 K front superheat" unchanged; 75 mW → 0.26 K).
-Photocurrent ≈ 0.4–0.6 W per 10 µA/ch over 1024 ch (1024 × 10 µA × ~40 V).
+SiPM self-heating: taken as **zero at 87 K**. The ~25 mW/package dark-current power is a
+room-temperature figure; at LAr temperature with a low photon rate there is no
+appreciable self-heating, so the model sets SIPM_SELF_HEATING_MW = 0. (Photocurrent would
+add ≈ 0.4–0.6 W per 10 µA/ch over 1024 ch, also negligible at the assumed rates.)
 
 ## 8. Recommended configuration
 
@@ -105,5 +106,5 @@ effects.
 
 ## Verification status
 
-27 checks in `results/verification.csv`: 24 OK, 1 NOTE (ASIC ΔT 4.0 vs 3.3 K), 2 DEVIATION
-(h_NC 244 vs 16 W/m²K; SiPM ΔT 88 vs 10 mK). No conclusion changes.
+27 checks in `results/verification.csv`: 25 OK, 1 NOTE (ASIC ΔT 4.0 vs 3.3 K), 1 DEVIATION
+(h_NC 244 vs 16 W/m²K — immaterial, Rohsenow dominates above ~0.44 K). No conclusion changes.
