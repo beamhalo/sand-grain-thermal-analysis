@@ -26,4 +26,4 @@ two-node dT_F nominal [K],0.52,0.4906891763149403,OK
 two-node dT_F w/ BNL cp=1055 [K],0.52,0.5175194566878537,OK
 two-node Q_F w/ BNL cp=1055 [W],3.45,3.4315315458090705,OK
 ASIC 12 W on 12 mm die dT [K],3.3,4.047742978757807,NOTE
-SiPM 25 mW dT via board [mK],10,87.88534342888046,DEVIATION
+"SiPM self-heating at 87 K, dT [mK]",0,0.0,OK

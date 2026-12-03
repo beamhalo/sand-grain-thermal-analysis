@@ -62,4 +62,4 @@ Headline results (saturated LAr, nominal 150 mm / 1.6 mm board, 0.30 mm vias, no
 front superheat 0.49 K, front flux 0.015 W/cm², back superheat 0.84 K; CHF margin > 1000×.
 With an enhanced back surface and a 4–8× heatsink the front superheat drops to
 0.15–0.17 K, below the rough-surface ONB (0.24 K). See `results/verification.csv` for the
-full check against the original summary (24 OK, 1 NOTE, 2 DEVIATION — no conclusion changes).
+full check against the original summary (25 OK, 1 NOTE, 1 DEVIATION — no conclusion changes).

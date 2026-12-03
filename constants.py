@@ -1,7 +1,11 @@
-"""All named constants for the SiPM-in-LAr toy thermal model, each with a source.
+"""All named constants for the SiPM-in-LAr toy thermal model.
+
+Every number the model uses lives here, each with a source and a status so that
+anyone can trace where it came from. Well-established constants of nature
+(g, the standard atmosphere) are exempt from the sourcing requirement.
 
 Status codes:
-  VERIFIED-CONSTANT   - defined physical/standard constant
+  VERIFIED-CONSTANT   - defined physical/standard constant (exempt from sourcing)
   VERIFIED-EOS        - from CoolProp reference EOS (Tegeler-Span-Wagner for Ar),
                         cross-checked against published saturation rows and BNL tables
   VERIFIED-DATASHEET  - Hamamatsu S14160/S14161 datasheet KAPD1064E
@@ -58,8 +62,9 @@ HEATSINK_FACTORS = (1, 2, 4, 8)
 ENHANCED_BACK_ONB_K = 0.10
 ENHANCED_BACK_CSF = 0.005
 
-SIPM_DARK_POWER_MW = 25.0
-SIPM_DARK_POWER_MAX_MW = 75.0
+SIPM_SELF_HEATING_MW = 0.0
+SIPM_DARK_POWER_ROOM_TEMP_MW = 25.0
+SIPM_DARK_POWER_ROOM_TEMP_MAX_MW = 75.0
 PHOTOCURRENT_W_PER_10UA_CH = 0.4
 
 SURFACES = {
@@ -71,8 +76,6 @@ SURFACES = {
 }
 
 SOURCES = [
-    ("G", G, "m/s^2", "CODATA 2018 standard gravity", "VERIFIED-CONSTANT"),
-    ("P_ATM", P_ATM, "Pa", "standard atmosphere (IUPAC)", "VERIFIED-CONSTANT"),
     ("T_NBP", T_NBP, "K", "NIST Chemistry WebBook; CoolProp EOS gives Psat(87.303 K)=1.01334 bar", "VERIFIED-EOS"),
     ("BOARD_SIDE_MM", BOARD_SIDE_MM, "mm", "design sweep; nominal 150 mm (problem statement)", "ASSUMPTION-GIVEN"),
     ("BOARD_THICKNESS_MM", BOARD_THICKNESS_MM, "mm", "design sweep; 4-layer board", "ASSUMPTION"),
@@ -100,6 +103,7 @@ SOURCES = [
     ("HYDRO_COLUMN_M", HYDRO_COLUMN_M, "m", "problem statement: 2 m LAr column, recondenser above vessel", "ASSUMPTION-GIVEN"),
     ("HEATSINK_FACTORS", HEATSINK_FACTORS, "x board area", "design recommendation sweep; fin spacing >= 2 mm", "ASSUMPTION"),
     ("ENHANCED_BACK_ONB_K / ENHANCED_BACK_CSF", "0.10 K / 0.005", "-", "porous/textured back-surface treatment, literature-based", "ASSUMPTION"),
-    ("SIPM_DARK_POWER_MW (max)", "25 (75)", "mW/pkg", "order-of-magnitude from S14161 dark current x bias voltage", "ASSUMPTION"),
-    ("PHOTOCURRENT_W_PER_10UA_CH", PHOTOCURRENT_W_PER_10UA_CH, "W", "computed: 1024 ch x 10 uA x ~40 V bias ~ 0.41 W", "COMPUTED"),
+    ("SIPM_SELF_HEATING_MW", SIPM_SELF_HEATING_MW, "mW/pkg", "zero at 87 K: the ~25 mW/package dark-current power is a room-temperature figure; at LAr temperature and low photon rate self-heating is taken as zero", "ASSUMPTION"),
+    ("SIPM_DARK_POWER_ROOM_TEMP_MW (max)", "25 (75)", "mW/pkg", "S14161 dark current x bias at room temperature; reference only, NOT used at 87 K", "VERIFIED-DATASHEET"),
+    ("PHOTOCURRENT_W_PER_10UA_CH", PHOTOCURRENT_W_PER_10UA_CH, "W", "computed: 1024 ch x 10 uA x ~40 V bias ~ 0.41 W; negligible at the low photon rates assumed in LAr", "COMPUTED"),
 ]

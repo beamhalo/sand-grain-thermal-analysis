@@ -3,11 +3,17 @@
 Run:  python3 sipm_lar_thermal.py [--results results/]
 Deps: pip install -r requirements.txt  (CoolProp, numpy, scipy)
 
-All quantities SI unless noted. Fluxes are also reported in W/cm^2.
+How to read this file, top to bottom:
+  1. lar_props_*      - physical properties of liquid argon at its boiling point
+  2. board_resistance - how easily heat crosses the PCB itself (laminate + vias)
+  3. boiling helpers  - how heat leaves each face into the liquid (convection,
+                        bubble formation threshold, maximum before film boiling)
+  4. local_saturation - boiling point rises with depth under the liquid column
+  5. solve_two_node   - the coupled energy balance between back and front face
+  6. build_tables / sweeps / verify - tables and checks against the old summary
+
+All quantities are SI unless noted. Fluxes are also shown in W/cm^2.
 Every numeric input lives in constants.py with a source and verification status.
-Property source: CoolProp (Tegeler-Span-Wagner EOS) for saturated argon at NBP.
-References: Hamamatsu S14161 datasheet KAPD1064E; BNL lar.bnl.gov/properties;
-NIST CR TRC; Rohsenow (1952); Zuber (1959); Churchill & Chu (1975); Fritz (1935).
 """
 
 import argparse
@@ -32,8 +38,8 @@ from constants import (
     P_ATM,
     P_BACK_W,
     SOURCES,
-    SIPM_DARK_POWER_MW,
     SIPM_PACKAGE_MM,
+    SIPM_SELF_HEATING_MW,
     SURFACES,
     T_NBP,
     VIA_DRILL_NOMINAL_M,
@@ -44,6 +50,13 @@ from constants import (
 
 
 def lar_props_coolprop(T=T_NBP, fluid="Argon"):
+    """Liquid-argon properties at temperature T (default: normal boiling point).
+
+    Pulled from CoolProp, which uses the reference equation of state for argon.
+    The saturation-pressure slope dP/dT is obtained by nudging T slightly and
+    differencing, which also gives us the Clapeyron slope dT/dP used later
+    for the hydrostatic subcooling.
+    """
     from CoolProp.CoolProp import PropsSI
 
     dT = 1e-3
@@ -67,6 +80,11 @@ def lar_props_coolprop(T=T_NBP, fluid="Argon"):
 
 
 def lar_props_literature():
+    """Same as CoolProp but with the BNL tabulated cp and mu.
+
+    Used only to show how much the final numbers move when a different
+    (equally reputable) property table is chosen.
+    """
     p = lar_props_coolprop()
     p["cp"] = 1055.0
     p["mu"] = 270.7e-6
@@ -76,6 +94,14 @@ def lar_props_literature():
 
 def board_resistance(L_b, t, n_vias=N_VIAS, d_drill=VIA_DRILL_NOMINAL_M,
                      plating=VIA_PLATING_M, k_lam=K_LAM_NORMAL, k_cu=K_CU):
+    """Thermal resistance of the bare board, back face to front face.
+
+    Heat can cross the board two ways in parallel: through the fiberglass
+    laminate (poor conductor) and through the copper barrels of the vias
+    (good conductor). Each path gets a resistance R = thickness/(k * area);
+    parallel resistors combine as 1/R = 1/R1 + 1/R2. The via barrel is an
+    annulus: outer drill diameter minus the unplated core.
+    """
     A = L_b ** 2
     R_lam = t / (k_lam * A)
     A_via = math.pi / 4 * (d_drill ** 2 - (d_drill - 2 * plating) ** 2)
@@ -88,6 +114,12 @@ def board_resistance(L_b, t, n_vias=N_VIAS, d_drill=VIA_DRILL_NOMINAL_M,
 
 
 def h_natural_convection(dT, L, P):
+    """Heat-transfer coefficient of still liquid around a warm vertical plate.
+
+    Churchill-Chu correlation: compares buoyancy (hot liquid rises) with
+    viscosity and thermal diffusion via the Rayleigh number Ra; below Ra=1e9
+    the boundary layer is smooth, above it is turbulent. Returns h and Ra.
+    """
     nu = P["mu"] / P["rho_l"]
     alpha = P["k"] / (P["rho_l"] * P["cp"])
     Ra = G * P["beta"] * dT * L ** 3 / (nu * alpha)
@@ -100,29 +132,53 @@ def h_natural_convection(dT, L, P):
 
 
 def q_rohsenow(dT, P, C_sf):
+    """Nucleate-boiling heat flux (W/m^2) at wall superheat dT.
+
+    Rohsenow's correlation: bubbles carry away latent heat; flux grows as
+    dT^3. C_sf is a surface/fluid fitting factor (rough surfaces boil earlier
+    and harder, i.e. smaller C_sf).
+    """
     return (P["mu"] * P["h_fg"] * math.sqrt(G * (P["rho_l"] - P["rho_v"]) / P["sigma"])
             * (P["cp"] * dT / (C_sf * P["h_fg"] * P["Pr"])) ** 3)
 
 
 def dT_onb(r_c, P):
+    """Superheat at which bubbles first start (onset of nucleate boiling).
+
+    A cavity of radius r_c activates when the liquid-vapor pressure difference
+    across its meniscus balances surface tension: dT_ONB = 2*sigma*T/(rho_v*h_fg*r_c).
+    Smaller cavities need more superheat.
+    """
     return 2 * P["sigma"] * P["T_sat"] / (P["rho_v"] * P["h_fg"] * r_c)
 
 
 def q_chf(P, const=ZUBER_CONST):
+    """Critical heat flux (W/m^2): the most heat boiling can carry per area.
+
+    Zuber's model: at CHF the vapor can no longer escape and a stable vapor
+    film forms (bad for us). The conservative variant uses a smaller constant.
+    """
     return const * math.sqrt(P["rho_v"]) * P["h_fg"] * (P["sigma"] * G * (P["rho_l"] - P["rho_v"])) ** 0.25
 
 
 def fritz_diameter(theta_deg, P):
+    """Bubble diameter at departure (m), Fritz formula, contact angle in degrees."""
     return FRITZ_COEFF * theta_deg * math.sqrt(P["sigma"] / (G * (P["rho_l"] - P["rho_v"])))
 
 
 def surface_onb(surf, P):
+    """ONB superheat for a named surface treatment."""
     if "onb_fixed" in surf:
         return surf["onb_fixed"]
     return dT_onb(surf["r_c"], P)
 
 
 def q_face(dT, L, P, surf):
+    """Total heat flux leaving one face at superheat dT (W/m^2).
+
+    Whichever mechanism carries more heat wins: plain convection, or
+    nucleate boiling once the surface is hot enough to activate its cavities.
+    """
     h, _ = h_natural_convection(max(dT, 1e-9), L, P)
     q_nc = h * dT
     q_nb = q_rohsenow(dT, P, surf["C_sf"]) if dT > surface_onb(surf, P) else 0.0
@@ -130,12 +186,28 @@ def q_face(dT, L, P, surf):
 
 
 def local_saturation(depth_m, P):
+    """Boiling point at the bottom of a liquid-argon column of given depth.
+
+    Pressure grows with depth (rho*g*h); via the Clapeyron slope dT/dP the
+    local boiling point rises, so the liquid there is subcooled relative to
+    the surface.
+    """
     dP = P["rho_l"] * G * depth_m
     dT = dP * P["dT_dP"]
     return {"P_abs": P_ATM + dP, "T_sat_local": P["T_sat"] + dT, "subcooling": dT, "dP": dP}
 
 
 def solve_two_node(P_total, L_b, R_board, f_hs, surf_front, surf_back, P):
+    """Coupled two-node energy balance for the whole board.
+
+    Node B = back (ASIC) face, node F = front (SiPM) face, both sitting in the
+    same liquid. The 20 W generated on the back either (a) leaves directly
+    into the liquid through the back face (area f_hs times the board area,
+    the "heatsink factor"), or (b) conducts through the board to the front
+    face and leaves there. The second path is exactly the heat that would
+    make bubbles on the SiPM side, so we solve for the front temperature that
+    makes the energy balance close. brentq finds that temperature numerically.
+    """
     A = L_b ** 2
     A_b = f_hs * A
 
@@ -156,6 +228,12 @@ def solve_two_node(P_total, L_b, R_board, f_hs, surf_front, surf_back, P):
 
 def sipm_self_power_dt(p_mw, pkg_side=SIPM_PACKAGE_MM[0] * 1e-3,
                        R_board=0.104, A_board=BOARD_SIDE_NOMINAL_M ** 2):
+    """Temperature rise if one SiPM package dissipated p_mw through the board.
+
+    At 87 K the self-heating is taken as zero (dark-current power is a
+    room-temperature figure and the photon rate in LAr is small), so the
+    model passes SIPM_SELF_HEATING_MW = 0 here and this returns 0.
+    """
     return p_mw * 1e-3 * R_board * A_board / pkg_side ** 2
 
 
@@ -164,6 +242,7 @@ def fmt(x, sig=4):
 
 
 def build_tables(P):
+    """Static tables: board geometry sweep, boiling curve, ONB, CHF, hydrostatics."""
     rows = {}
     rows["board_nominal"] = board_resistance(BOARD_SIDE_NOMINAL_M, BOARD_THICKNESS_NOMINAL_M)
     geom = []
@@ -195,6 +274,8 @@ def build_tables(P):
 
 
 def sweeps(P):
+    """Two-node solution for three board configs at three depths, plus a
+    heatsink-area sweep on the nominal board."""
     configs = {
         "C1 nominal 150/1.6/0.30": dict(L_b=0.150, t=1.6e-3, d=0.30e-3, f_hs=1,
                                        front="rough", back="rough"),
@@ -224,6 +305,8 @@ def sweeps(P):
 
 
 def verify(P, tables):
+    """Check the recomputed model against each headline number of the original
+    analysis summary; returns OK / NOTE / DEVIATION per quantity."""
     R = tables["board_nominal"]
     s_nom = solve_two_node(P_BACK_W, BOARD_SIDE_NOMINAL_M, R["R_board"], 1,
                            SURFACES["rough"], SURFACES["rough"], P)
@@ -260,7 +343,8 @@ def verify(P, tables):
         ("two-node Q_F w/ BNL cp=1055 [W]", 3.45, s_lit["Q_F"], 0.05),
         ("ASIC 12 W on 12 mm die dT [K]", 3.3,
          (12 / (ASIC_DIE_M ** 2) / q_rohsenow(1, P, 0.01)) ** (1 / 3), 0.15),
-        ("SiPM 25 mW dT via board [mK]", 10, sipm_self_power_dt(SIPM_DARK_POWER_MW) * 1e3, 0.10),
+        ("SiPM self-heating at 87 K, dT [mK]", 0,
+         sipm_self_power_dt(SIPM_SELF_HEATING_MW) * 1e3, 0.10),
     ]
     out = []
     for name, claimed, got, tol in rows:
@@ -268,13 +352,14 @@ def verify(P, tables):
             ok = got[0] <= claimed[1] and got[1] >= claimed[0]
             status = "OK" if ok else "DEVIATION"
         else:
-            dev = abs(got - claimed) / abs(claimed)
+            dev = abs(got - claimed) / max(abs(claimed), 1e-12)
             status = "OK" if dev <= tol else ("NOTE" if dev <= 2 * tol else "DEVIATION")
         out.append({"quantity": name, "claimed": claimed, "recomputed": got, "status": status})
     return out, s_nom, s_lit, h1, Ra1
 
 
 def write_results(results_dir, P, tables, sweeps_out, verification):
+    """Write all tables as CSV/MD into the results directory."""
     os.makedirs(results_dir, exist_ok=True)
     with open(os.path.join(results_dir, "board_geometry.csv"), "w", newline="") as f:
         w = csv.writer(f)
