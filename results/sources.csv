@@ -1,0 +1,32 @@
+name,value,unit,source,status
+G,9.80665,m/s^2,CODATA 2018 standard gravity,VERIFIED-CONSTANT
+P_ATM,101325.0,Pa,standard atmosphere (IUPAC),VERIFIED-CONSTANT
+T_NBP,87.303,K,NIST Chemistry WebBook; CoolProp EOS gives Psat(87.303 K)=1.01334 bar,VERIFIED-EOS
+BOARD_SIDE_MM,"(120.0, 150.0, 200.0)",mm,design sweep; nominal 150 mm (problem statement),ASSUMPTION-GIVEN
+BOARD_THICKNESS_MM,"(1.0, 1.6, 2.4)",mm,design sweep; 4-layer board,ASSUMPTION
+N_SIPM_PACKAGES,16,pcs,16 x S14161-3050HS-08 (problem statement),ASSUMPTION-GIVEN
+CH_PER_PACKAGE,64,"ch (8x8, 3.0x3.0 mm cells)",Hamamatsu S14160/S14161 datasheet KAPD1064E,VERIFIED-DATASHEET
+N_CHANNELS,1024,ch,16 x 64 = 1024,COMPUTED
+SIPM_PACKAGE_MM,"(25.8, 25.8, 1.35)",mm,Hamamatsu KAPD1064E dimensional drawing,VERIFIED-DATASHEET
+SIPM_SILICONE_COAT_M,0.00015,m,design assumption,ASSUMPTION
+SIPM_WINDOW_N,1.57,-,"Hamamatsu datasheet / borosilicate glass; optical note only, not used in thermal computation",VERIFIED-DATASHEET
+P_BACK_W,20.0,W,problem statement (repo README): ASIC + regulators ~20 W,ASSUMPTION-GIVEN
+ASIC_DIE_M,0.012,m,hotspot-check assumption,ASSUMPTION
+N_VIAS,1024,-,problem statement: one via per channel,ASSUMPTION-GIVEN
+VIA_DRILL_MM,"(0.15, 0.2, 0.25, 0.3, 0.4)",mm,PCB manufacturing range,ASSUMPTION
+VIA_PLATING_M,2.5e-05,m,standard PCB copper plating (IPC),ASSUMPTION
+K_CU,400.0,W/mK,NIST Monograph 177 / NIST cryo DB: OFHC Cu (RRR~50-100) at 87 K ~390-470; 400 conservative,VERIFIED-LITERATURE
+K_LAM_NORMAL,0.29,W/mK,"NIST CR TRC G-10 CR curve fit, through-thickness near 87 K",VERIFIED-LITERATURE
+K_LAM_WARP,0.41,W/mK,"NIST CR TRC G-10 CR curve fit, warp direction near 87 K",VERIFIED-LITERATURE
+K_SI,300.0,W/mK,"conservative bound vs Glassbrenner & Slack, J. Phys. Chem. Ref. Data 1964 (pure Si higher, doped lower at 87 K)",VERIFIED-LITERATURE
+K_GLASS/K_SILICONE/K_SOLDER_MASK,0.4/0.15/0.15,W/mK,"literature order-of-magnitude; context only, not used in board resistance",LITERATURE-ORDER
+LAr props at NBP,see results/summary.md,SI,"CoolProp Tegeler-Span-Wagner EOS; cross-checked vs published 85 K saturation row and BNL lar.bnl.gov (cp=1055, mu=270.7e-6)",VERIFIED-EOS
+CSF_DEFAULT / CSF_RANGE,0.01 (0.006-0.015),-,"Rohsenow, Trans. ASME 74, 969 (1952); argon value assumed inside literature range",ASSUMPTION
+CAVITY_RADIUS_UM,"{'rough': 10.0, 'smooth': 2.0, 'polished': 1.0}",um,surface-finish assumption (rough/smooth/polished),ASSUMPTION
+ZUBER_CONST / ZUBER_CONSERVATIVE,0.131 / 0.09,-,"Zuber, Int. J. Heat Mass Transfer 2, 203 (1959); conservative variant per Kutateladze",VERIFIED-LITERATURE
+FRITZ_COEFF / CONTACT_ANGLE_DEG,0.0208 / 5-40,-,"Fritz, Chem. Eng. Sci. 1935; contact-angle range assumed",VERIFIED-LITERATURE+ASSUMPTION
+HYDRO_COLUMN_M,2.0,m,"problem statement: 2 m LAr column, recondenser above vessel",ASSUMPTION-GIVEN
+HEATSINK_FACTORS,"(1, 2, 4, 8)",x board area,design recommendation sweep; fin spacing >= 2 mm,ASSUMPTION
+ENHANCED_BACK_ONB_K / ENHANCED_BACK_CSF,0.10 K / 0.005,-,"porous/textured back-surface treatment, literature-based",ASSUMPTION
+SIPM_DARK_POWER_MW (max),25 (75),mW/pkg,order-of-magnitude from S14161 dark current x bias voltage,ASSUMPTION
+PHOTOCURRENT_W_PER_10UA_CH,0.4,W,computed: 1024 ch x 10 uA x ~40 V bias ~ 0.41 W,COMPUTED
