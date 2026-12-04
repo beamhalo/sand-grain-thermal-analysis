@@ -358,6 +358,121 @@ def verify(P, tables):
     return out, s_nom, s_lit, h1, Ra1
 
 
+def plot_results(results_dir, P, tables, sweeps_out):
+    """Draw the main figures with matplotlib (Agg backend, no display needed).
+
+    Saves PNGs into the results directory:
+      fig_boiling_curve.png  - heat flux vs superheat: convection vs boiling,
+                               ONB points and the CHF ceiling
+      fig_board.png          - board resistance / effective k vs via diameter
+      fig_two_node.png       - front and back superheat per config and depth
+      fig_heatsink.png       - front flux and superheat vs heatsink area factor
+      fig_hydro.png          - local boiling point vs depth of the LAr column
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    os.makedirs(results_dir, exist_ok=True)
+    dT = np.logspace(-2, 1.2, 200)
+    q_nc = np.array([h_natural_convection(x, 0.15, P)[0] * x for x in dT]) / 1e4
+    q_nb = np.array([q_rohsenow(x, P, SURFACES["rough"]["C_sf"]) for x in dT]) / 1e4
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.loglog(dT, q_nc, label="natural convection (no bubbles)")
+    ax.loglog(dT, q_nb, label="nucleate boiling (Rohsenow, C_sf=0.01)")
+    for name, color in (("rough", "C3"), ("smooth", "C2"), ("polished", "C1")):
+        d = dT_onb(SURFACES[name]["r_c"], P)
+        ax.plot(d, q_rohsenow(d, P, 0.01) / 1e4, "o", color=color,
+                label=f"ONB {name} (r_c={SURFACES[name]['r_c']*1e6:g} um, {d:.2f} K)")
+    ax.axhline(tables["chf"], color="red", ls="--", label=f"CHF = {tables['chf']:.1f} W/cm$^2$")
+    ax.set_xlabel("wall superheat above local saturation  $\\Delta T$ [K]")
+    ax.set_ylabel("heat flux  q [W/cm$^2$]")
+    ax.set_title("LAr at NBP: how heat leaves a surface")
+    ax.legend(fontsize=8)
+    ax.grid(True, which="both", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(results_dir, "fig_boiling_curve.png"), dpi=150)
+    plt.close(fig)
+
+    geom = tables["board_geom"]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+    for t_mm, color in ((1.0, "C0"), (1.6, "C1"), (2.4, "C2")):
+        rows = [g for g in geom if abs(g[1] - t_mm) < 1e-9 and abs(g[0] - 150.0) < 1e-9]
+        d = [g[2] for g in rows]
+        axes[0].plot(d, [g[3] for g in rows], "o-", color=color, label=f"t = {t_mm} mm")
+        axes[1].plot(d, [g[4] for g in rows], "o-", color=color, label=f"t = {t_mm} mm")
+    axes[0].set_xlabel("via drill diameter [mm]")
+    axes[0].set_ylabel("R_board [K/W]")
+    axes[0].set_title("through-board resistance (150 mm board)")
+    axes[1].set_xlabel("via drill diameter [mm]")
+    axes[1].set_ylabel("k_eff [W/mK]")
+    axes[1].set_title("effective through-board conductivity")
+    for a in axes:
+        a.legend(fontsize=8)
+        a.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(results_dir, "fig_board.png"), dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    labels, dF, dB = [], [], []
+    for cname, c in sweeps_out.items():
+        if cname == "heatsink_sweep":
+            continue
+        for depth, s in c["depths"].items():
+            labels.append(f"{cname.split(' ')[0]}\n{depth:g} m")
+            dF.append(s["dT_F"])
+            dB.append(s["dT_B"])
+    x = np.arange(len(labels))
+    ax.bar(x - 0.2, dF, 0.4, label="front (SiPM) superheat", color="C0")
+    ax.bar(x + 0.2, dB, 0.4, label="back (ASIC) superheat", color="C3")
+    ax.axhline(dT_onb(SURFACES["rough"]["r_c"], P), color="C3", ls="--",
+               label=f"ONB rough = {dT_onb(SURFACES['rough']['r_c'], P):.2f} K")
+    ax.axhline(dT_onb(SURFACES["smooth"]["r_c"], P), color="C2", ls=":",
+               label=f"ONB smooth = {dT_onb(SURFACES['smooth']['r_c'], P):.2f} K")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=8)
+    ax.set_ylabel("superheat above local T_sat [K]")
+    ax.set_title("two-node model: face superheats by config and depth")
+    ax.legend(fontsize=8)
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(results_dir, "fig_two_node.png"), dpi=150)
+    plt.close(fig)
+
+    hs = sweeps_out["heatsink_sweep"]
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    f = [h[0] for h in hs]
+    ax.plot(f, [h[1] for h in hs], "o-", label="front flux q_F [W/cm$^2$]")
+    ax.set_xlabel("heatsink area factor f_hs [x board area]")
+    ax.set_ylabel("q_F [W/cm$^2$]", color="C0")
+    ax2 = ax.twinx()
+    ax2.plot(f, [h[2] for h in hs], "s--", color="C3", label="front superheat dT_F [K]")
+    ax2.axhline(dT_onb(SURFACES["rough"]["r_c"], P), color="gray", ls=":",
+                label=f"ONB rough = {dT_onb(SURFACES['rough']['r_c'], P):.2f} K")
+    ax2.set_ylabel("dT_F [K]", color="C3")
+    ax.set_title("heatsink sweep (nominal board, both faces rough)")
+    lines = ax.get_lines() + ax2.get_lines()
+    ax.legend(lines, [l.get_label() for l in lines], fontsize=8, loc="upper right")
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(results_dir, "fig_heatsink.png"), dpi=150)
+    plt.close(fig)
+
+    depths = sorted(float(d) for d in tables["hydro"])
+    fig, ax = plt.subplots(figsize=(6, 4))
+    ax.plot(depths, [tables["hydro"][str(d)]["T_sat_local"] for d in depths], "o-")
+    ax.set_xlabel("depth below LAr surface [m]")
+    ax.set_ylabel("local saturation temperature [K]")
+    ax.set_title(f"hydrostatic head: subcooling = {tables['hydro']['2.0']['subcooling']:.2f} K at 2 m")
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(results_dir, "fig_hydro.png"), dpi=150)
+    plt.close(fig)
+
+
 def write_results(results_dir, P, tables, sweeps_out, verification):
     """Write all tables as CSV/MD into the results directory."""
     os.makedirs(results_dir, exist_ok=True)
@@ -443,7 +558,8 @@ def main():
         print(f"  [{r['status']:9s}] {r['quantity']:45s} summary={cs:>10s} recomputed={gs}")
 
     write_results(args.results, P, tables, sw, verification)
-    print(f"\nWrote CSV/MD tables to {args.results}/")
+    plot_results(args.results, P, tables, sw)
+    print(f"\nWrote CSV/MD tables and PNG figures to {args.results}/")
 
 
 if __name__ == "__main__":
