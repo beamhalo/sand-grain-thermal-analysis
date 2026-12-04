@@ -49,7 +49,9 @@ Evaluate the thermal properties of this board, taking all components into accoun
   subcooling, coupled two-node solver, heatsink/depth/surface sweeps, and a
   verification table against the original analysis summary).
 - `docs/model-summary.md` — the model summary with re-verified numbers.
-- `results/` — generated tables (`python3 sipm_lar_thermal.py`).
+- `results/` — generated tables and PNG figures (`python3 sipm_lar_thermal.py`):
+  boiling curve with ONB/CHF, board resistance vs via diameter, two-node superheats
+  per config/depth, heatsink sweep, hydrostatic subcooling.
 
 Setup and run:
 
